@@ -3,23 +3,16 @@ const productRepository = require('../repositories/productRepository');
 const AppError = require('../utils/AppError');
 
 class CartService {
-  /**
-   * Validates that a product exists, is active, and has sufficient stock.
-   * Returns the product if all checks pass.
-   */
   async _validateProduct(productId, requiredQuantity = 1) {
-    // Check product exists
     const product = await productRepository.findById(productId);
     if (!product) {
       throw new AppError(`Product with ID ${productId} not found.`, 404);
     }
 
-    // Check product is active
     if (!product.isActive) {
       throw new AppError(`Product "${product.name}" is currently unavailable.`, 400);
     }
 
-    // Check stock availability
     if (product.stock === 0) {
       throw new AppError(`Product "${product.name}" is out of stock.`, 400);
     }
@@ -35,15 +28,6 @@ class CartService {
     return product;
   }
 
-  /**
-   * Add product to cart.
-   *
-   * Key behaviors:
-   * - If product already exists in cart, increase quantity (no duplicate rows)
-   * - Validate total quantity against available stock
-   * - Do NOT reduce inventory
-   * - Uses transaction for atomicity
-   */
   async addToCart(userId, productId, quantity) {
     if (!quantity || quantity < 1) {
       throw new AppError('Quantity must be at least 1.', 400);
@@ -52,7 +36,6 @@ class CartService {
     const transaction = await cartRepository.getTransaction();
 
     try {
-      // Check for existing cart item within transaction (with row lock for concurrency)
       const existingCartItem = await cartRepository.findCartItem(userId, productId, {
         transaction,
         lock: transaction.LOCK.UPDATE,
@@ -62,19 +45,16 @@ class CartService {
         ? existingCartItem.quantity + quantity
         : quantity;
 
-      // Validate product with total quantity needed
       const product = await this._validateProduct(productId, totalQuantity);
 
       let cartItem;
       if (existingCartItem) {
-        // Update existing cart item quantity
         cartItem = await cartRepository.updateCartItemQuantity(
           existingCartItem,
           totalQuantity,
           { transaction }
         );
       } else {
-        // Create new cart item
         cartItem = await cartRepository.createCartItem(
           userId,
           productId,
@@ -105,14 +85,6 @@ class CartService {
     }
   }
 
-  /**
-   * Get the current user's cart.
-   *
-   * Key behaviors:
-   * - Shows current product prices (not historical)
-   * - Flags items that have become unavailable or have stock issues
-   * - Calculates totals
-   */
   async getCart(userId) {
     const cartItems = await cartRepository.findAllCartItems(userId);
 
@@ -188,20 +160,11 @@ class CartService {
     };
   }
 
-  /**
-   * Update cart item quantity.
-   *
-   * Decision: If quantity is 0, treat it as a remove operation.
-   * Why? It's intuitive for frontend clients — setting quantity to 0 means
-   * "I don't want this anymore." Rejecting 0 would require a separate API call
-   * to remove, which is worse UX. This is how most real e-commerce systems work.
-   */
   async updateCartItem(userId, productId, quantity) {
     if (quantity < 0) {
       throw new AppError('Quantity cannot be negative.', 400);
     }
 
-    // Quantity 0 = remove item
     if (quantity === 0) {
       return this.removeFromCart(userId, productId);
     }
@@ -218,7 +181,6 @@ class CartService {
         throw new AppError('Item not found in cart.', 404);
       }
 
-      // Validate product with new quantity
       const product = await this._validateProduct(productId, quantity);
 
       await cartRepository.updateCartItemQuantity(cartItem, quantity, { transaction });
@@ -243,9 +205,6 @@ class CartService {
     }
   }
 
-  /**
-   * Remove a specific item from cart.
-   */
   async removeFromCart(userId, productId) {
     const cartItem = await cartRepository.findCartItem(userId, productId);
 
@@ -261,9 +220,6 @@ class CartService {
     };
   }
 
-  /**
-   * Clear all items from user's cart.
-   */
   async clearCart(userId) {
     const deletedCount = await cartRepository.deleteAllCartItems(userId);
 
@@ -273,11 +229,6 @@ class CartService {
     };
   }
 
-  /**
-   * Validate cart for checkout readiness.
-   * This is a BONUS feature that demonstrates checkout thinking.
-   * It revalidates all stock and flags issues.
-   */
   async validateCartForCheckout(userId) {
     const cartItems = await cartRepository.findAllCartItems(userId);
 

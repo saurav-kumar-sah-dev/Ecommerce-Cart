@@ -16,7 +16,6 @@ const seedData = async () => {
     ]);
     console.log(`Created ${users.length} users.`);
 
-    // Create products
     const products = await Product.bulkCreate([
       { name: 'iPhone 15 Pro', description: 'Latest Apple smartphone', price: 999.99, stock: 10, isActive: true },
       { name: 'Samsung Galaxy S24', description: 'Samsung flagship phone', price: 849.99, stock: 15, isActive: true },

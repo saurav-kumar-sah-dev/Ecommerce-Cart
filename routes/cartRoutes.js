@@ -6,10 +6,8 @@ const validate = require('../middleware/validate');
 
 const router = express.Router();
 
-// All cart routes require authentication
 router.use(authenticate);
 
-// Add to cart
 router.post(
   '/',
   validate([
@@ -23,10 +21,8 @@ router.post(
   cartController.addToCart
 );
 
-// Get cart
 router.get('/', cartController.getCart);
 
-// Update cart item quantity
 router.put(
   '/:productId',
   validate([
@@ -40,7 +36,6 @@ router.put(
   cartController.updateCartItem
 );
 
-// Remove item from cart
 router.delete(
   '/:productId',
   validate([
@@ -51,10 +46,8 @@ router.delete(
   cartController.removeFromCart
 );
 
-// Clear cart
 router.delete('/', cartController.clearCart);
 
-// Validate cart for checkout (bonus)
 router.post('/checkout/validate', cartController.validateCheckout);
 
 module.exports = router;
